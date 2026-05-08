@@ -1,0 +1,1248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VideoGen — AI Video Agent</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;0,9..144,700;1,9..144,300&family=Geist+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e0c09;
+    --surface: #161410;
+    --surface2: #1e1b16;
+    --surface3: #252018;
+    --border: rgba(255,220,130,0.08);
+    --border2: rgba(255,220,130,0.15);
+    --accent: #e8a320;
+    --accent2: #f5c04a;
+    --text: #f2ead8;
+    --muted: #7a7060;
+    --success: #5ec97a;
+    --error: #e05a5a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Fraunces', Georgia, serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 3rem 1.5rem 4rem;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 55% 45% at 75% 20%, rgba(232,163,32,0.09) 0%, transparent 65%),
+      radial-gradient(ellipse 45% 55% at 15% 75%, rgba(245,192,74,0.06) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 30% at 50% 110%, rgba(232,163,32,0.05) 0%, transparent 55%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── Noise grain ── */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.4;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 700px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2rem;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(22px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── Header ── */
+  .header {
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.8rem;
+    animation: fadeUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .eyebrow {
+    font-family: 'Geist Mono', monospace;
+    font-size: 0.66rem;
+    font-weight: 300;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    opacity: 0.8;
+  }
+
+  h1 {
+    font-size: clamp(2.1rem, 5.5vw, 3.2rem);
+    font-weight: 700;
+    line-height: 1.07;
+    letter-spacing: -0.025em;
+  }
+
+  h1 em {
+    font-style: italic;
+    font-weight: 300;
+    color: var(--accent2);
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 0.92rem;
+    font-weight: 300;
+    font-style: italic;
+  }
+
+  /* ── Main card ── */
+  .card {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow:
+      0 0 0 1px rgba(232,163,32,0.04),
+      0 28px 70px rgba(0,0,0,0.6),
+      inset 0 1px 0 rgba(255,220,130,0.07);
+    animation: fadeUp 0.6s 0.1s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .prompt-wrap { padding: 22px 22px 8px; }
+
+  textarea {
+    width: 100%;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: 'Fraunces', Georgia, serif;
+    font-size: 1rem;
+    font-weight: 300;
+    line-height: 1.7;
+    resize: none;
+    min-height: 90px;
+  }
+
+  textarea::placeholder { color: var(--muted); font-style: italic; }
+
+  /* ── Attachment chips ── */
+  .attachments {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    padding: 0 22px 14px;
+    min-height: 0;
+  }
+
+  .attachment-chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(232,163,32,0.08);
+    border: 1px solid rgba(232,163,32,0.2);
+    border-radius: 7px;
+    padding: 4px 9px;
+    font-family: 'Geist Mono', monospace;
+    font-size: 0.73rem;
+    color: var(--accent2);
+    animation: chipIn 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+
+  @keyframes chipIn {
+    from { opacity: 0; transform: scale(0.82); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+
+  .attachment-chip svg { width: 11px; height: 11px; flex-shrink: 0; }
+  .remove-chip {
+    background: none; border: none; color: var(--accent2);
+    cursor: pointer; opacity: 0.4; display: flex; align-items: center;
+    padding: 0; transition: opacity 0.15s;
+  }
+  .remove-chip:hover { opacity: 1; }
+  .remove-chip svg { width: 11px; height: 11px; }
+
+  /* ── Divider ── */
+  .divider { height: 1px; background: var(--border); margin: 0 22px; }
+
+  /* ── Options section ── */
+  .options-section {
+    padding: 16px 22px 4px;
+  }
+
+  .options-label {
+    font-family: 'Geist Mono', monospace;
+    font-size: 0.63rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+    opacity: 0.7;
+  }
+
+  .options-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .option-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .option-group.full-width {
+    grid-column: 1 / -1;
+  }
+
+  .option-group-label {
+    font-family: 'Geist Mono', monospace;
+    font-size: 0.64rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    opacity: 0.65;
+  }
+
+  /* ── Pill group toggle ── */
+  .pill-group {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+
+  .pill {
+    font-family: 'Geist Mono', monospace;
+    font-size: 0.73rem;
+    font-weight: 300;
+    padding: 5px 12px;
+    border-radius: 100px;
+    border: 1px solid rgba(255,220,130,0.12);
+    background: rgba(255,255,255,0.03);
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.18s ease;
+    letter-spacing: 0.04em;
+    user-select: none;
+  }
+
+  .pill:hover {
+    border-color: rgba(232,163,32,0.3);
+    color: var(--text);
+    background: rgba(232,163,32,0.06);
+  }
+
+  .pill.active {
+    background: rgba(232,163,32,0.14);
+    border-color: rgba(232,163,32,0.5);
+    color: var(--accent2);
+    box-shadow: 0 0 12px rgba(232,163,32,0.12);
+  }
+
+  .pill.disabled {
+    opacity: 0.28;
+    cursor: not-allowed;
+    pointer-events: none;  /* blocks clicks */
+  }
+
+  /* Tooltip wrapper — wraps disabled pills so pointer-events still fire */
+  .pill-wrap {
+    position: relative;
+    display: inline-flex;
+  }
+
+  .pill-wrap .pill-tooltip {
+    display: none;
+    position: absolute;
+    bottom: calc(100% + 7px);
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    background: #1e1b16;
+    border: 1px solid rgba(255,220,130,0.15);
+    color: var(--muted);
+    font-family: 'Geist Mono', monospace;
+    font-size: 0.67rem;
+    padding: 5px 10px;
+    border-radius: 6px;
+    pointer-events: none;
+    z-index: 10;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+    letter-spacing: 0.03em;
+  }
+
+  .pill-wrap .pill-tooltip::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 5px solid transparent;
+    border-top-color: rgba(255,220,130,0.15);
+  }
+
+  .pill-wrap:hover .pill-tooltip {
+    display: block;
+    animation: fadeUp 0.15s ease both;
+  }
+
+  /* Type pills with icons */
+  .pill-type {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .pill-type svg {
+    width: 11px;
+    height: 11px;
+    flex-shrink: 0;
+  }
+
+  /* ── Toolbar ── */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px 14px;
+  }
+
+  .tool-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 13px;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,220,130,0.1);
+    color: var(--muted);
+    font-family: 'Geist Mono', monospace;
+    font-size: 0.75rem;
+    font-weight: 300;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    letter-spacing: 0.02em;
+  }
+
+  .tool-btn:hover {
+    background: rgba(232,163,32,0.08);
+    color: var(--accent2);
+    border-color: rgba(232,163,32,0.25);
+  }
+
+  .tool-btn svg { width: 13px; height: 13px; }
+  input[type="file"] { display: none; }
+
+  .generate-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 20px 9px 15px;
+    border-radius: 10px;
+    background: var(--accent);
+    border: none;
+    cursor: pointer;
+    color: #0e0c09;
+    font-family: 'Geist Mono', monospace;
+    font-size: 0.8rem;
+    font-weight: 400;
+    letter-spacing: 0.06em;
+    transition: all 0.2s ease;
+    box-shadow: 0 0 28px rgba(232,163,32,0.22);
+  }
+
+  .generate-btn:hover:not(:disabled) {
+    background: var(--accent2);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 30px rgba(232,163,32,0.4);
+  }
+
+  .generate-btn:active:not(:disabled) { transform: translateY(0); }
+  .generate-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+  .generate-btn:disabled {
+    pointer-events: none;
+    opacity: 0.65;
+  }
+
+  .generate-btn .spinner-svg {
+    animation: spin 0.85s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Generation overlay ── */
+  .gen-overlay {
+    width: 100%;
+    animation: fadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .gen-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  }
+
+  .gen-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 22px 24px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .gen-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: rgba(232,163,32,0.1);
+    border: 1px solid rgba(232,163,32,0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .gen-icon svg { width: 17px; height: 17px; color: var(--accent2); }
+
+  .gen-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 2px;
+  }
+
+  .gen-sub {
+    font-family: 'Geist Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--muted);
+  }
+
+  .gen-body {
+    padding: 22px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  /* ── Steps ── */
+  .steps {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .step {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    opacity: 0.35;
+    transition: opacity 0.4s ease;
+  }
+
+  .step.active { opacity: 1; }
+  .step.done   { opacity: 0.55; }
+
+  .step-num {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,220,130,0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Geist Mono', monospace;
+    font-size: 0.68rem;
+    color: var(--muted);
+    flex-shrink: 0;
+    transition: all 0.35s ease;
+    background: rgba(255,255,255,0.02);
+  }
+
+  .step.active .step-num {
+    border-color: var(--accent);
+    color: var(--accent2);
+    background: rgba(232,163,32,0.1);
+    box-shadow: 0 0 14px rgba(232,163,32,0.2);
+  }
+
+  .step.done .step-num {
+    border-color: rgba(94,201,122,0.5);
+    background: rgba(94,201,122,0.1);
+    color: var(--success);
+  }
+
+  .step-text {
+    font-size: 0.88rem;
+    font-weight: 300;
+    color: var(--text);
+    font-style: italic;
+  }
+
+  .step-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+    margin-left: auto;
+    flex-shrink: 0;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .step.active .step-dot {
+    opacity: 1;
+    animation: dotpulse 1.1s ease-in-out infinite;
+  }
+
+  @keyframes dotpulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.8); opacity: 0.5; }
+  }
+
+  /* ── Progress bar ── */
+  .progress-track {
+    height: 3px;
+    background: rgba(255,220,130,0.06);
+    border-radius: 100px;
+    overflow: hidden;
+  }
+
+  .progress-bar {
+    height: 100%;
+    border-radius: 100px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2), var(--accent));
+    background-size: 200% 100%;
+    animation: shimmer 2s linear infinite;
+    transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  @keyframes shimmer {
+    from { background-position: 200% 0; }
+    to   { background-position: -200% 0; }
+  }
+
+  .progress-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 6px;
+  }
+
+  .progress-label {
+    font-family: 'Geist Mono', monospace;
+    font-size: 0.69rem;
+    color: var(--muted);
+  }
+
+  .progress-pct {
+    font-family: 'Geist Mono', monospace;
+    font-size: 0.69rem;
+    color: var(--accent2);
+  }
+
+  /* ── Config tags shown during gen ── */
+  .gen-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .gen-tag {
+    font-family: 'Geist Mono', monospace;
+    font-size: 0.68rem;
+    padding: 3px 9px;
+    border-radius: 100px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,220,130,0.1);
+    color: var(--muted);
+    letter-spacing: 0.04em;
+  }
+
+  /* ── Video result ── */
+  .result-card {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow:
+      0 0 0 1px rgba(232,163,32,0.04),
+      0 28px 70px rgba(0,0,0,0.6);
+    animation: fadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .result-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 22px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .result-title-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .success-badge {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(94,201,122,0.1);
+    border: 1px solid rgba(94,201,122,0.25);
+    border-radius: 100px;
+    padding: 3px 10px;
+    font-family: 'Geist Mono', monospace;
+    font-size: 0.68rem;
+    color: var(--success);
+    letter-spacing: 0.06em;
+  }
+
+  .success-badge::before {
+    content: '';
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--success);
+  }
+
+  .result-actions {
+    display: flex;
+    gap: 7px;
+  }
+
+  .action-btn {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 12px;
+    border-radius: 7px;
+    border: 1px solid rgba(255,220,130,0.12);
+    background: rgba(255,255,255,0.03);
+    color: var(--muted);
+    font-family: 'Geist Mono', monospace;
+    font-size: 0.71rem;
+    cursor: pointer;
+    transition: all 0.18s;
+    text-decoration: none;
+    letter-spacing: 0.03em;
+  }
+
+  .action-btn:hover {
+    border-color: rgba(232,163,32,0.3);
+    color: var(--accent2);
+    background: rgba(232,163,32,0.06);
+  }
+
+  .action-btn svg { width: 12px; height: 12px; }
+
+  .action-btn.primary {
+    background: rgba(232,163,32,0.1);
+    border-color: rgba(232,163,32,0.3);
+    color: var(--accent2);
+  }
+
+  .action-btn.primary:hover {
+    background: rgba(232,163,32,0.18);
+    box-shadow: 0 0 16px rgba(232,163,32,0.18);
+  }
+
+  /* ── Video player ── */
+  .video-wrap {
+    position: relative;
+    background: #000;
+    aspect-ratio: 16/9;
+    overflow: hidden;
+  }
+
+  .video-wrap.ratio-9-16 { aspect-ratio: 9/16; max-height: 480px; }
+
+  .video-wrap video {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+
+  .video-wrap .placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    background: var(--surface2);
+    color: var(--muted);
+    font-family: 'Geist Mono', monospace;
+    font-size: 0.8rem;
+  }
+
+  .video-wrap .placeholder svg {
+    width: 40px;
+    height: 40px;
+    opacity: 0.3;
+  }
+
+  .result-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 14px 22px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* ── Error ── */
+  .error-box {
+    width: 100%;
+    background: rgba(224,90,90,0.07);
+    border: 1px solid rgba(224,90,90,0.2);
+    border-radius: 14px;
+    padding: 18px 20px;
+    display: flex;
+    gap: 13px;
+    align-items: flex-start;
+    animation: fadeUp 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .error-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--error);
+    flex-shrink: 0;
+    margin-top: 6px;
+  }
+
+  .error-title {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--error);
+    margin-bottom: 3px;
+  }
+
+  .error-msg {
+    font-family: 'Geist Mono', monospace;
+    font-size: 0.73rem;
+    color: var(--muted);
+    line-height: 1.55;
+  }
+
+  /* ── Footer hint ── */
+  .hint {
+    font-family: 'Geist Mono', monospace;
+    color: var(--muted);
+    font-size: 0.7rem;
+    text-align: center;
+    opacity: 0.45;
+    animation: fadeUp 0.6s 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+    letter-spacing: 0.05em;
+  }
+
+  .hint kbd {
+    background: rgba(255,220,130,0.06);
+    border: 1px solid rgba(255,220,130,0.12);
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 0.66rem;
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 500px) {
+    .options-grid { grid-template-columns: 1fr; }
+    .option-group.full-width { grid-column: auto; }
+    body { padding: 2rem 1rem 3rem; }
+    h1 { font-size: 2rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- Header -->
+  <div class="header">
+    <span class="eyebrow">AI Video Agent · Powered by Veo 3.1</span>
+    <h1>Turn ideas into<br><em>moving pictures</em></h1>
+    <p class="subtitle">Describe your vision, set parameters, generate.</p>
+  </div>
+
+  <!-- Prompt card -->
+  <div class="card" id="promptCard">
+    <div class="prompt-wrap">
+      <textarea id="promptInput" rows="4"
+        placeholder="A cinematic product reveal, warm studio lighting, slow zoom onto the bottle…"
+        onkeydown="handleKey(event)"></textarea>
+    </div>
+
+    <div class="attachments" id="attachmentList"></div>
+
+    <div class="divider"></div>
+
+    <!-- Video Options -->
+    <div class="options-section">
+      <div class="options-label">Video options</div>
+      <div class="options-grid">
+
+        <!-- Video Type -->
+        <div class="option-group full-width">
+          <div class="option-group-label">Type</div>
+          <div class="pill-group" id="typeGroup">
+            <button class="pill pill-type active" data-group="type" data-value="ads" onclick="selectPill(this)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 10l4.553-2.07A1 1 0 0121 8.845v6.31a1 1 0 01-1.447.895L15 14M3 8a2 2 0 012-2h10a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8z"/></svg>
+              Ads
+            </button>
+            <button class="pill pill-type" data-group="type" data-value="ugc" onclick="selectPill(this)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+              UGC
+            </button>
+            <button class="pill pill-type" data-group="type" data-value="product" onclick="selectPill(this)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2z"/><path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2"/></svg>
+              Product
+            </button>
+          </div>
+        </div>
+
+        <!-- Duration -->
+        <div class="option-group">
+          <div class="option-group-label">Duration</div>
+          <div class="pill-group" id="durationGroup">
+            <button class="pill active" data-group="duration" data-value="8" onclick="selectPill(this)">8s</button>
+            <span class="pill-wrap" id="wrap16">
+              <button class="pill" id="pill16" data-group="duration" data-value="16" onclick="selectPill(this)">16s</button>
+              <span class="pill-tooltip" id="tooltip16">Longer videos only supported in 720p</span>
+            </span>
+            <span class="pill-wrap" id="wrap24">
+              <button class="pill" id="pill24" data-group="duration" data-value="24" onclick="selectPill(this)">24s</button>
+              <span class="pill-tooltip" id="tooltip24">Longer videos only supported in 720p</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Resolution -->
+        <div class="option-group">
+          <div class="option-group-label">Resolution</div>
+          <div class="pill-group" id="resolutionGroup">
+            <button class="pill active" data-group="resolution" data-value="720p" onclick="selectPill(this)">720p</button>
+            <button class="pill" data-group="resolution" data-value="1080p" onclick="selectPill(this)">1080p</button>
+            <button class="pill" data-group="resolution" data-value="4k" onclick="selectPill(this)">4K</button>
+          </div>
+        </div>
+
+        <!-- Aspect Ratio -->
+        <div class="option-group">
+          <div class="option-group-label">Aspect ratio</div>
+          <div class="pill-group" id="aspectGroup">
+            <button class="pill active" data-group="aspect" data-value="16:9" onclick="selectPill(this)" id="pillLandscape">
+              <svg style="width:13px;height:13px;display:inline;margin-right:4px;vertical-align:-2px" viewBox="0 0 20 14" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="1" y="1" width="18" height="12" rx="1.5"/></svg>16:9
+            </button>
+            <button class="pill" data-group="aspect" data-value="9:16" onclick="selectPill(this)" id="pillPortrait">
+              <svg style="width:10px;height:13px;display:inline;margin-right:4px;vertical-align:-2px" viewBox="0 0 14 20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="1" y="1" width="12" height="18" rx="1.5"/></svg>9:16
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+      <label class="tool-btn" for="imageInput">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <rect x="3" y="3" width="18" height="18" rx="2"/>
+          <circle cx="8.5" cy="8.5" r="1.5"/>
+          <path d="m21 15-5-5L5 21"/>
+        </svg>
+        Attach image
+      </label>
+      <input type="file" id="imageInput" accept="image/*" multiple onchange="handleFiles(event)">
+
+      <button class="generate-btn" id="sendBtn" onclick="generateVideo()">
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="5 3 19 12 5 21 5 3"/>
+        </svg>
+        Generate
+      </button>
+    </div>
+  </div>
+
+  <!-- Generation / Result area -->
+  <div id="statusArea" style="width:100%;display:none;"></div>
+
+  <p class="hint">Press <kbd>⌘</kbd> + <kbd>↵</kbd> to generate</p>
+
+</div><!-- /container -->
+
+<script>
+  /* ─── State ─────────────────────────────────────────────── */
+  const attachedFiles = [];
+  const selections = { type: 'ads', duration: '8', resolution: '720p', aspect: '16:9' };
+  let genTimer = null;
+
+  /* ─── Pill selection ─────────────────────────────────────── */
+  function selectPill(btn) {
+    if (btn.classList.contains('disabled')) return;
+    const group = btn.dataset.group;
+    document.querySelectorAll(`[data-group="${group}"]`).forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    selections[group] = btn.dataset.value;
+    if (group === 'resolution') enforceDurationLimits();
+  }
+
+  function enforceDurationLimits() {
+    const highRes = selections.resolution === '1080p' || selections.resolution === '4k';
+    const pill16  = document.getElementById('pill16');
+    const pill24  = document.getElementById('pill24');
+    if (!pill16 || !pill24) return;
+
+    if (highRes) {
+      // Disable 16s and 24s; if either is currently selected, snap back to 8s
+      pill16.classList.add('disabled');
+      pill24.classList.add('disabled');
+      if (selections.duration === '16' || selections.duration === '24') {
+        document.querySelectorAll('[data-group="duration"]').forEach(p => p.classList.remove('active'));
+        document.querySelector('[data-group="duration"][data-value="8"]').classList.add('active');
+        selections.duration = '8';
+      }
+    } else {
+      pill16.classList.remove('disabled');
+      pill24.classList.remove('disabled');
+    }
+  }
+
+  /* ─── File attachment ────────────────────────────────────── */
+  function handleFiles(e) {
+    Array.from(e.target.files).forEach(f => {
+      if (!attachedFiles.find(x => x.name === f.name)) {
+        attachedFiles.push(f);
+        renderChip(f);
+      }
+    });
+    e.target.value = '';
+  }
+
+  function renderChip(file) {
+    const list = document.getElementById('attachmentList');
+    const chip = document.createElement('div');
+    chip.className = 'attachment-chip';
+    chip.dataset.name = file.name;
+    const short = file.name.length > 22 ? file.name.slice(0,20) + '…' : file.name;
+    chip.innerHTML = `
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/>
+        <path d="m21 15-5-5L5 21"/>
+      </svg>
+      <span>${short}</span>
+      <button class="remove-chip" onclick="removeChip('${file.name}',this.parentElement)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <path d="M18 6 6 18M6 6l12 12"/>
+        </svg>
+      </button>`;
+    list.appendChild(chip);
+  }
+
+  function removeChip(name, el) {
+    const idx = attachedFiles.findIndex(f => f.name === name);
+    if (idx > -1) attachedFiles.splice(idx, 1);
+    el.remove();
+  }
+
+  /* ─── Keyboard shortcut ──────────────────────────────────── */
+  function handleKey(e) {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault();
+      generateVideo();
+    }
+  }
+
+  /* ─── Step helpers ───────────────────────────────────────── */
+  function buildSteps(duration) {
+    // 8s = 1 segment, 16s = 2 segments, 24s = 3 segments
+    const segs = duration / 8;
+    const steps = ['Analyzing prompt & parameters'];
+    for (let i = 1; i <= segs; i++) {
+      if (i === 1) steps.push(`Generating segment 1 of ${segs} (0 – 8s)`);
+      else         steps.push(`Extracting last frame → continuing segment ${i} of ${segs}`);
+    }
+    if (segs > 1) steps.push('Concatenating segments into final video');
+    steps.push('Finalising & encoding output');
+    return steps;
+  }
+
+  // STEPS is set at generate-time once duration is known
+  let STEPS = buildSteps(8);
+
+  let currentStep = 0;
+  let progressPct = 0;
+  let progressInterval = null;
+
+  function buildGeneratingUI(prompt) {
+    const aspect = selections.aspect;
+    const tags = [
+      selections.type.toUpperCase(),
+      selections.duration + 's',
+      selections.resolution,
+      aspect,
+      attachedFiles.length ? `${attachedFiles.length} image${attachedFiles.length > 1 ? 's' : ''}` : null,
+    ].filter(Boolean);
+
+    return `
+    <div class="gen-overlay">
+      <div class="gen-card">
+        <div class="gen-header">
+          <div class="gen-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M15 10l4.553-2.07A1 1 0 0121 8.845v6.31a1 1 0 01-1.447.895L15 14M3 8a2 2 0 012-2h10a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8z"/>
+            </svg>
+          </div>
+          <div>
+            <div class="gen-title">Generating your video…</div>
+            <div class="gen-sub">"${prompt.length > 68 ? prompt.slice(0,66) + '…' : prompt}"</div>
+          </div>
+        </div>
+        <div class="gen-body">
+
+          <div class="gen-tags">
+            ${tags.map(t => `<span class="gen-tag">${t}</span>`).join('')}
+          </div>
+
+          <div>
+            <div class="progress-track">
+              <div class="progress-bar" id="progressBar" style="width:0%"></div>
+            </div>
+            <div class="progress-meta">
+              <span class="progress-label" id="progressLabel">Initializing…</span>
+              <span class="progress-pct" id="progressPct">0%</span>
+            </div>
+          </div>
+
+          <div class="steps" id="stepsContainer">
+            ${STEPS.map((s, i) => `
+              <div class="step" id="step-${i}" data-idx="${i}">
+                <div class="step-num">${i + 1}</div>
+                <div class="step-text">${s}</div>
+                <div class="step-dot"></div>
+              </div>
+            `).join('')}
+          </div>
+
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function setStep(idx) {
+    STEPS.forEach((_, i) => {
+      const el = document.getElementById(`step-${i}`);
+      if (!el) return;
+      el.classList.remove('active', 'done');
+      if (i < idx)  el.classList.add('done');
+      if (i === idx) el.classList.add('active');
+    });
+    const lbl = document.getElementById('progressLabel');
+    if (lbl && STEPS[idx]) lbl.textContent = STEPS[idx];
+  }
+
+  function tickProgress() {
+    const bar = document.getElementById('progressBar');
+    const pct = document.getElementById('progressPct');
+    if (!bar) return;
+    // Ease towards target per step
+    const targets = [12, 30, 56, 78, 92];
+    const target = targets[currentStep] ?? 92;
+    progressPct = progressPct + (target - progressPct) * 0.08;
+    const display = Math.round(progressPct);
+    bar.style.width = display + '%';
+    if (pct) pct.textContent = display + '%';
+  }
+
+  function advanceSteps() {
+    // Simulate step advancement over ~duration seconds
+    const totalMs = (parseInt(selections.duration) * 1000) * 0.9;
+    const stepMs  = totalMs / STEPS.length;
+    currentStep = 0;
+    setStep(0);
+
+    STEPS.forEach((_, i) => {
+      setTimeout(() => {
+        currentStep = i;
+        setStep(i);
+      }, i * stepMs);
+    });
+  }
+
+  /* ─── Build result UI ────────────────────────────────────── */
+  function buildResultUI(videoUrl) {
+    const isPortrait = selections.aspect === '9:16';
+    const tags = [
+      selections.type.toUpperCase(),
+      selections.duration + 's',
+      selections.resolution,
+      selections.aspect,
+    ];
+
+    return `
+    <div class="result-card">
+      <div class="result-header">
+        <div class="result-title-row">
+          <span class="success-badge">Ready</span>
+        </div>
+        <div class="result-actions">
+          <a class="action-btn" href="${videoUrl}" download>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/>
+            </svg>
+            Download
+          </a>
+          <button class="action-btn primary" onclick="document.getElementById('resultVideo').requestFullscreen?.()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="5 3 19 12 5 21 5 3"/>
+            </svg>
+            Fullscreen
+          </button>
+        </div>
+      </div>
+
+      <div class="video-wrap ${isPortrait ? 'ratio-9-16' : ''}">
+        <video id="resultVideo" controls autoplay loop playsinline
+          style="width:100%;height:100%;object-fit:contain;display:block;">
+          <source src="${videoUrl}" type="video/mp4">
+          Your browser does not support the video tag.
+        </video>
+      </div>
+
+      <div class="result-meta">
+        ${tags.map(t => `<span class="gen-tag">${t}</span>`).join('')}
+        ${attachedFiles.length ? `<span class="gen-tag">${attachedFiles.length} reference image${attachedFiles.length > 1 ? 's' : ''}</span>` : ''}
+      </div>
+    </div>`;
+  }
+
+  function buildErrorUI(title, msg) {
+    return `
+    <div class="error-box">
+      <div class="error-dot"></div>
+      <div>
+        <div class="error-title">${title}</div>
+        <div class="error-msg">${msg}</div>
+      </div>
+    </div>`;
+  }
+
+  /* ─── Main generate function ─────────────────────────────── */
+  async function generateVideo() {
+    const prompt = document.getElementById('promptInput').value.trim();
+    if (!prompt) { document.getElementById('promptInput').focus(); return; }
+
+    // Disable button
+    const btn = document.getElementById('sendBtn');
+    btn.disabled = true;
+    btn.innerHTML = `
+      <svg class="btn-icon spinner-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+      </svg>
+      Generating…`;
+
+    // Build step list based on chosen duration (8s=1 seg, 16s=2, 24s=3)
+    STEPS = buildSteps(parseInt(selections.duration));
+
+    // Show generating UI
+    const area = document.getElementById('statusArea');
+    area.style.display = 'block';
+    area.innerHTML = buildGeneratingUI(prompt);
+
+    currentStep = 0;
+    progressPct = 0;
+    advanceSteps();
+    progressInterval = setInterval(tickProgress, 200);
+
+    // Build request
+    const formData = new FormData();
+    formData.append('prompt', prompt);
+    formData.append('video_type', selections.type);
+    formData.append('duration', selections.duration);
+    formData.append('resolution', selections.resolution);
+    formData.append('aspect_ratio', selections.aspect);
+    attachedFiles.forEach(f => formData.append('files', f));
+
+    try {
+      // ── Replace with your actual API endpoint ──────────────
+      const API_URL = '/generate-video';  // served by api.py on the same origin
+      // ───────────────────────────────────────────────────────
+
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        body: formData,
+        // headers: { 'Authorization': 'Bearer YOUR_API_KEY' }
+      });
+
+      if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+      const data = await res.json();
+      const url = data.video_url || data.url || data.output;
+
+      // Push to 100%
+      clearInterval(progressInterval);
+      const bar = document.getElementById('progressBar');
+      const pct = document.getElementById('progressPct');
+      if (bar) bar.style.width = '100%';
+      if (pct) pct.textContent = '100%';
+      STEPS.forEach((_, i) => {
+        const el = document.getElementById(`step-${i}`);
+        if (el) { el.classList.remove('active'); el.classList.add('done'); }
+      });
+
+      await new Promise(r => setTimeout(r, 600)); // brief pause before swap
+
+      area.innerHTML = buildResultUI(url);
+
+    } catch (err) {
+      clearInterval(progressInterval);
+      const isNetwork = err.message.toLowerCase().includes('fetch') ||
+                        err.message.toLowerCase().includes('network');
+      area.innerHTML = buildErrorUI(
+        isNetwork ? 'API not connected' : 'Generation failed',
+        isNetwork
+          ? 'Set your <code>API_URL</code> constant to your backend endpoint.'
+          : err.message
+      );
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = `
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="5 3 19 12 5 21 5 3"/>
+        </svg>
+        Generate`;
+    }
+  }
+</script>
+</body>
+</html>
